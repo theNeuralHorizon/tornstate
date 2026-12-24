@@ -37,6 +37,14 @@ They also catch a preallocated log that replays garbage because its records have
 - Unsynced creates and renames survive in order, so a crash keeps some prefix of them.
 - `Ack` records a promise. Your check sees every promise made before the crash.
 
+## run the tests
+
+You need the Go version in `go.mod` or newer.
+
+```sh
+go test -v ./...
+```
+
 ## what is missing
 
 - Passing means that no modelled state failed. It is not a proof about real hardware.
