@@ -41,7 +41,7 @@ says "set to 110" is safe.
 
 - Each unsynced write is independently lost, half written, or kept.
 - `Sync` makes a file's contents durable, not its name. `SyncDir` makes names durable.
-- Unsynced creates and renames survive in order, so a crash keeps some prefix of them.
+- Unsynced creates, renames and removals survive in order, so a crash keeps some prefix of them.
 - `Ack` records a promise. Your check sees every promise made before the crash.
 
 ## run the tests
@@ -59,7 +59,7 @@ go test -v ./...
 - Names are persisted in order. Some filesystems may reorder them.
 - States grow as 3^n in unsynced writes. Past the limit, `Explore` returns
   `ErrTooManyStates` instead of claiming success.
-- There is one flat directory, with no deletes or truncation, and no adapter for `os.File`.
+- There is one flat directory, and no adapter for `os.File`.
 - `ExploreRecovery` models one crash during recovery, not several in a row.
 
 ## prior work
