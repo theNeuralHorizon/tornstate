@@ -114,12 +114,7 @@ func advance(fates []fate) bool {
 func (h history) contents(fates []fate) map[int][]byte {
 	out := maps.Clone(h.durable)
 	for i, w := range h.writes {
-		switch fates[i] {
-		case torn:
-			out[w.inode] = splice(out[w.inode], w.off, w.data[:len(w.data)/2])
-		case kept:
-			out[w.inode] = splice(out[w.inode], w.off, w.data)
-		}
+		out[w.inode] = w.apply(out[w.inode], fates[i])
 	}
 	return out
 }

@@ -6,15 +6,34 @@ import (
 )
 
 type pendingWrite struct {
-	inode int
-	off   int
-	data  []byte
+	inode    int
+	off      int
+	data     []byte
+	truncate bool
 }
+
+// apply returns old as it looks after the write met its fate. A truncate is a
+// size change, so it either happened or it did not.
+func (w pendingWrite) apply(old []byte, f fate) []byte {
+	switch {
+	case f == lost:
+		return old
+	case w.truncate:
+		return resize(old, w.off)
+	case f == torn:
+		return splice(old, w.off, w.data[:len(w.data)/2])
+	default:
+		return splice(old, w.off, w.data)
+	}
+}
+
+// removed marks a dirChange that deletes a name.
+const removed = -1
 
 type dirChange struct {
 	name  string
-	from  string // empty when the change creates a file
-	inode int
+	from  string // empty unless the change is a rename
+	inode int    // removed when the change deletes name
 }
 
 // history is what the drive knows at one instant: contents and names that are
@@ -47,7 +66,12 @@ func replay(base Files, ops []op) history {
 				live[o.name] = id
 				h.dirChanges = append(h.dirChanges, dirChange{name: o.name, inode: id})
 			}
-			h.writes = append(h.writes, pendingWrite{id, o.off, o.data})
+			h.writes = append(h.writes, pendingWrite{inode: id, off: o.off, data: o.data})
+		case opTruncate:
+			h.writes = append(h.writes, pendingWrite{inode: live[o.name], off: o.off, truncate: true})
+		case opRemove:
+			delete(live, o.name)
+			h.dirChanges = append(h.dirChanges, dirChange{name: o.name, inode: removed})
 		case opSync:
 			h.sync(live[o.name])
 		case opRename:
@@ -69,7 +93,7 @@ func (h *history) sync(inode int) {
 	var rest []pendingWrite
 	for _, w := range h.writes {
 		if w.inode == inode {
-			h.durable[inode] = splice(h.durable[inode], w.off, w.data)
+			h.durable[inode] = w.apply(h.durable[inode], kept)
 		} else {
 			rest = append(rest, w)
 		}
@@ -84,7 +108,11 @@ func (h history) dirAfter(n int) map[string]int {
 		if c.from != "" {
 			delete(dir, c.from)
 		}
-		dir[c.name] = c.inode
+		if c.inode == removed {
+			delete(dir, c.name)
+		} else {
+			dir[c.name] = c.inode
+		}
 	}
 	return dir
 }
