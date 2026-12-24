@@ -46,6 +46,7 @@ func (o op) String() string {
 // Disk is a flat, in-memory directory that records every operation.
 // It is not safe for concurrent use.
 type Disk struct {
+	base  Files // durable before the first operation
 	files map[string][]byte
 	ops   []op
 }

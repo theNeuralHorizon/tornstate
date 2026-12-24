@@ -30,6 +30,13 @@ The tests save one small file five ways:
 
 They also catch a preallocated log that replays garbage because its records have no checksum.
 
+## crashing the recovery too
+
+Recovery can be interrupted as well. `ExploreRecovery` runs your recovery on every crash
+state, crashes it at every point, then recovers again. In the tests, a log that says "add 10"
+passes a single clean recovery, but adds twice when recovery itself crashes. A log that
+says "set to 110" is safe.
+
 ## the model
 
 - Each unsynced write is independently lost, half written, or kept.
@@ -53,7 +60,7 @@ go test -v ./...
 - States grow as 3^n in unsynced writes. Past the limit, `Explore` returns
   `ErrTooManyStates` instead of claiming success.
 - There is one flat directory, with no deletes or truncation, and no adapter for `os.File`.
-- Crashes during recovery itself are not explored yet.
+- `ExploreRecovery` models one crash during recovery, not several in a row.
 
 ## prior work
 
