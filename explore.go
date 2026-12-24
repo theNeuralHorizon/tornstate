@@ -56,7 +56,7 @@ func Explore(d *Disk, maxStates int, check Check) (Result, error) {
 		if k > 0 {
 			last = d.ops[k-1].String()
 		}
-		if err := explorePoint(replay(d.ops[:k]), k, last, maxStates, &res, check); err != nil {
+		if err := explorePoint(replay(d.base, d.ops[:k]), k, last, maxStates, &res, check); err != nil {
 			return res, err
 		}
 	}

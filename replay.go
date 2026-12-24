@@ -1,6 +1,9 @@
 package tornstate
 
-import "maps"
+import (
+	"maps"
+	"slices"
+)
 
 type pendingWrite struct {
 	inode int
@@ -24,10 +27,16 @@ type history struct {
 	acked      []string
 }
 
-func replay(ops []op) history {
+func replay(base Files, ops []op) history {
 	h := history{durable: map[int][]byte{}, durableDir: map[string]int{}}
 	live := map[string]int{}
 	nextInode := 0
+	for _, name := range slices.Sorted(maps.Keys(base)) {
+		h.durable[nextInode] = base[name]
+		live[name] = nextInode
+		nextInode++
+	}
+	h.durableDir = maps.Clone(live)
 	for _, o := range ops {
 		switch o.kind {
 		case opWrite:
