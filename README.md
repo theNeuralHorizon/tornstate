@@ -22,7 +22,7 @@ The tests save one small file five ways:
 
 | method | result |
 |---|---|
-| overwrite in place | half old, half new: `"ned!"` |
+| overwrite in place | part new, part old: `"nld!"` |
 | temp file + rename, no sync | the file is empty |
 | same, plus directory sync | the file is still empty |
 | same, plus file sync only | a save that was promised is gone |
@@ -39,7 +39,9 @@ says "set to 110" is safe.
 
 ## the model
 
-- Each unsynced write is independently lost, half written, or kept.
+- Each unsynced write is independently lost, cut off after any byte, or kept.
+- With too many unsynced bytes for that, writes at that crash point are cut only halfway.
+  `Result.HalfTearPoints` counts how often this happened.
 - `Sync` makes a file's contents durable, not its name. `SyncDir` makes names durable.
 - Unsynced creates, renames and removals survive in order, so a crash keeps some prefix of them.
 - `Ack` records a promise. Your check sees every promise made before the crash.
@@ -55,9 +57,9 @@ go test -v ./...
 ## what is missing
 
 - Passing means that no modelled state failed. It is not a proof about real hardware.
-- Tears happen at the halfway point only. Bit rot and drives that ignore flushes are not modelled.
+- A torn write keeps its first bytes. Later bytes arriving first, bit rot and drives that ignore flushes are not modelled.
 - Names are persisted in order. Some filesystems may reorder them.
-- States grow as 3^n in unsynced writes. Past the limit, `Explore` returns
+- States grow at least as fast as 3^n in unsynced writes. Past the limit, `Explore` returns
   `ErrTooManyStates` instead of claiming success.
 - There is one flat directory, and no adapter for `os.File`.
 - `ExploreRecovery` models one crash during recovery, not several in a row.

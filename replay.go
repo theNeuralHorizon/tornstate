@@ -12,18 +12,19 @@ type pendingWrite struct {
 	truncate bool
 }
 
-// apply returns old as it looks after the write met its fate. A truncate is a
-// size change, so it either happened or it did not.
-func (w pendingWrite) apply(old []byte, f fate) []byte {
+// lost means nothing of the write arrived, not even a change of size.
+const lost = -1
+
+// apply returns old after the first landed bytes of the write arrived. A
+// truncate is a size change, so it either happened or it did not.
+func (w pendingWrite) apply(old []byte, landed int) []byte {
 	switch {
-	case f == lost:
+	case landed == lost:
 		return old
 	case w.truncate:
 		return resize(old, w.off)
-	case f == torn:
-		return splice(old, w.off, w.data[:len(w.data)/2])
 	default:
-		return splice(old, w.off, w.data)
+		return splice(old, w.off, w.data[:landed])
 	}
 }
 
@@ -93,7 +94,7 @@ func (h *history) sync(inode int) {
 	var rest []pendingWrite
 	for _, w := range h.writes {
 		if w.inode == inode {
-			h.durable[inode] = w.apply(h.durable[inode], kept)
+			h.durable[inode] = w.apply(h.durable[inode], len(w.data))
 		} else {
 			rest = append(rest, w)
 		}
